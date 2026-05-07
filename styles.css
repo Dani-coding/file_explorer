@@ -22,10 +22,14 @@ body {
   background: #252526;
   overflow-y: auto;
   overflow-x: hidden;
+  transition: background-color 0.15s ease;
 }
 
 .sidebar:focus {
   outline: none;
+  background-color: #282828;
+  outline: 1px solid #005a9e;
+  outline-offset: -1px;
 }
 
 .tree {

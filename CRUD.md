@@ -40,13 +40,18 @@ Crear función `getParentFolder()` que retorne la carpeta donde crear:
 
 ## 4. Validación de Nombres
 
-**Función**: `validateName(name, parentData)`
+**Función**: `validateName(name, parentData, excludeName = null)`
+
+**Parámetros**:
+- `name`: Nombre a validar
+- `parentData`: Objeto carpeta donde se creará el elemento
+- `excludeName` (opcional): Nombre a excluir de la verificación de duplicados (usado en edición)
 
 **Reglas**:
 - Antes de validar, hacer `trim()` del nombre
 - Retorna `true` si:
   - No vacío Y primer carácter es `[a-zA-Z0-9_]`
-  - Y NO existe otro elemento con el mismo nombre en `parentData.children`
+  - Y NO existe otro elemento con el mismo nombre en `parentData.children` (excepto `excludeName`)
 - Retorna `false` si:
   - Vacío (después de trim)
   - Primer carácter no válido
@@ -59,6 +64,7 @@ Crear función `getParentFolder()` que retorne la carpeta donde crear:
 **Validación de duplicados**:
 - Comprobar que el nombre no exista ya en `parentData.children`
 - Si existe, cancelar la creación
+- En edición, usar `excludeName` para excluir el elemento actual de la verificación
 
 ## 5. Crear Elemento en treeData
 
@@ -78,19 +84,151 @@ parent.children.push(newFile);
 - Renderizar el árbol completo
 - Seleccionar el nuevo item automáticamente
 
-## 6. Eliminar con Confirmación
+## 6. Editar Nombre
 
-**Confirm dialog**: Usar `confirm()` nativo
-- Mensaje: "¿Eliminar 'nombre'? Se eliminará todo su contenido."
-- Si confirmado → eliminar del treeData y re-renderizar
-- Si cancelado → no hacer nada
+Permitir editar el nombre de carpetas y archivos existentes mediante:
+- Doble click sobre el nombre del elemento
+- Tecla F2 con el elemento seleccionado
 
-**Eliminar del treeData**:
-- Si es folder: eliminar el objeto completo del array children del padre
-- Si es file: eliminar del array children del padre
-- Eliminación de carpeta incluye todo su contenido (el objeto completo)
+### Activación de edición
+1. Reemplazar visualmente el elemento `<span class="name">` por un `<input>`
+2. El input debe contener el nombre actual para editar
+3. El texto del input debe estar completamente preseleccionado (`input.select()`)
+4. El input debe tener foco automáticamente
 
-## 7. Actualizar Referencias
+### Validación
+- Usar función `validateName` existente con parámetro adicional `excludeName`
+- Mismos requisitos que en creación:
+  - No vacío después de trim
+  - Primer carácter válido: `[a-zA-Z0-9_]`
+  - No debe existir otro elemento con el mismo nombre en la carpeta padre (excluyendo el elemento actual)
+
+### Cancelación (Escape, blur, o click fuera)
+- Eliminar el input
+- Mostrar el nombre original
+- No realizar ningún cambio
+
+### Confirmación (Enter)
+1. Validar el nuevo nombre
+2. Si es válido:
+   - Actualizar el nombre en el objeto treeData
+   - Ejecutar `refreshTree(true)` para re-renderizar manteniendo expansión
+   - Buscar el elemento por nombre y seleccionarlo
+   - Actualizar el panel central con el nuevo nombre
+3. Si no es válido:
+   - Cancelar la edición (igual que Escape)
+
+### Posición en el árbol
+- El elemento debe permanecer en la misma posición (mismo padre, mismo orden entre hermanos)
+- El elemento debe seguir seleccionado después de la edición
+
+### Funciones
+
+**updateItemName(itemData, newName)**:
+```javascript
+function updateItemName(itemData, newName) {
+  const parent = itemData.parent === null ? treeData : itemData.parent;
+  const childIndex = parent.children.findIndex(child => child.name === itemData.name);
+  if (childIndex !== -1) {
+    parent.children[childIndex].name = newName;
+  }
+}
+```
+
+**startEditing(itemData)**:
+```javascript
+function startEditing(itemData) {
+  if (currentInput) {
+    currentInput.remove();
+    currentInput = null;
+  }
+
+  const nameEl = itemData.element.querySelector('.name');
+  const parentData = itemData.parent === null ? treeData : itemData.parent;
+
+  nameEl.style.display = 'none';
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'inline-input';
+  input.value = itemData.name;
+  input.select();
+
+  nameEl.parentNode.insertBefore(input, nameEl.nextSibling);
+  currentInput = input;
+  input.focus();
+
+  const cancelEditing = () => {
+    if (currentInput === input) {
+      currentInput = null;
+      input.remove();
+      nameEl.style.display = '';
+    }
+  };
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const newName = input.value;
+      if (validateName(newName, parentData, itemData.name)) {
+        const trimmedName = newName.trim();
+        updateItemName(itemData, trimmedName);
+        cancelEditing();
+        refreshTree(true);
+        const newItem = allItems.find(i => i.name === trimmedName);
+        if (newItem) {
+          selectItem(newItem);
+        }
+      } else {
+        cancelEditing();
+      }
+    } else if (e.key === 'Escape') {
+      cancelEditing();
+    }
+  });
+
+  input.addEventListener('blur', () => {
+    cancelEditing();
+  });
+}
+```
+
+### Modificaciones a funciones existentes
+
+**handleKeydown**: Agregar caso F2
+```javascript
+case 'F2':
+  e.preventDefault();
+  if (currentItem && document.activeElement === document.getElementById('sidebar')) {
+    startEditing(currentItem);
+  }
+  break;
+```
+**Nota**: Solo permitir F2 si el foco está en el sidebar
+
+**renderTree**: Agregar evento doble click en `nameEl`
+```javascript
+nameEl.addEventListener('dblclick', () => startEditing(itemData));
+```
+
+**refreshTree**: Usar nombre en lugar de índice para mantener selección
+- Antes de re-renderizar: guardar `selectedName = currentItem ? currentItem.name : null`
+- Después de re-renderizar: buscar por nombre y seleccionar
+
+### Casos de prueba
+1. Doble click en archivo → input aparece con nombre preseleccionado
+2. F2 con elemento seleccionado → input aparece con nombre preseleccionado
+3. Enter con nombre válido → elemento se renombra y selecciona
+4. Enter con nombre duplicado → edición se cancela
+5. Enter con nombre vacío → edición se cancela
+6. Enter con primer carácter inválido → edición se cancela
+7. Escape durante edición → edición se cancela, nombre original permanece
+8. Blur durante edición → edición se cancela, nombre original permanece
+9. F2 presionado pero foco no está en sidebar → no ocurre nada
+10. Renombrar carpeta con hijos → la carpeta mantiene sus hijos
+
+## 7. Eliminar con Confirmación
+
+## 8. Actualizar Referencias
 
 Después de cualquier cambio en treeData:
 - Limpiar `allItems = []`
@@ -124,7 +262,7 @@ function refreshTree(keepExpanded = false) {
 - `refreshTree()` - sin mantener expansión (ej: al inicio)
 - `refreshTree(true)` - manteniendo expansión (ej: después de crear/eliminar)
 
-## 8. Archivos a Modificar
+## 9. Archivos a Modificar
 
 | Archivo | Cambios |
 |---------|---------|
@@ -132,7 +270,7 @@ function refreshTree(keepExpanded = false) {
 | `styles.css` | Estilar toolbar y botones, input inline |
 | `script.js` | Añadir funciones: `getParentFolder()`, `showInlineInput()`, `validateName()`, `createItem()`, `deleteItem()` |
 
-## 9.order de Implementación
+## 10. Orden de Implementación
 
 1. **HTML + CSS**: Toolbar + estilos input
 2. **JS - Funciones auxiliares**: `getParentFolder`, `validateName`
@@ -175,7 +313,18 @@ function refreshTree(keepExpanded = false) {
    - Seleccionar el padre del elemento eliminado
 5. Si cancelado → no hacer nada
 
-## 11. Carpetas Vacías
+### Editar nombre
+1. Usuario hace doble click en el nombre del elemento O presiona F2 con elemento seleccionado
+2. El nombre se reemplaza por un input con el texto preseleccionado
+3. Usuario escribe el nuevo nombre y presiona Enter
+4. Se valida con `validateName(newName, parentData, itemData.name)`:
+   - Verifica que no esté vacío y primer carácter sea válido
+   - Verifica que no exista otro elemento con el mismo nombre (excluyendo el actual)
+5. Si válido: se actualiza el nombre en treeData, se re-renderiza, se selecciona el elemento
+6. Si no válido: se cancela la edición, nombre original permanece
+7. Si usuario presiona Escape o hace blur: se cancela la edición, nombre original permanece
+
+## 12. Carpetas Vacías
 
 Las carpetas sin contenido se renderizan con el carot en estado "expandido" (ˇ) aunque no tengan hijos.
 
@@ -194,7 +343,7 @@ if (isEmptyFolder) {
 }
 ```
 
-## 12. Identificadores
+## 13. Identificadores
 
 **Anterior**: Se usaban IDs aleatorios generados con `Math.random()`
 **Actual**: Se usan los nombres de los elementos como identificadores

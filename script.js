@@ -28,14 +28,16 @@ function createId(name) {
   return 'item-' + name;
 }
 
-function validateName(name, parentData) {
+function validateName(name, parentData, excludeName = null) {
   const trimmed = name.trim();
   if (trimmed.length === 0) return false;
   const firstChar = trimmed.charAt(0);
   if (!/[a-zA-Z0-9_]/.test(firstChar)) return false;
 
   if (parentData.children) {
-    const exists = parentData.children.some(child => child.name === trimmed);
+    const exists = parentData.children.some(child => 
+      child.name === trimmed && child.name !== excludeName
+    );
     if (exists) return false;
   }
 
@@ -146,6 +148,14 @@ function createItem(name, type, parentData) {
   }
 }
 
+function updateItemName(itemData, newName) {
+  const parent = itemData.parent === null ? treeData : itemData.parent;
+  const childIndex = parent.children.findIndex(child => child.name === itemData.name);
+  if (childIndex !== -1) {
+    parent.children[childIndex].name = newName;
+  }
+}
+
 function deleteItem() {
   if (selectedIndex === -1) return;
 
@@ -168,21 +178,70 @@ function deleteItem() {
   refreshTree(true);
 
   if (parentData === treeData) {
-    selectedIndex = -1;
-  } else {
-    const newSelected = allItems.find(item => item === parentData);
-    if (newSelected) {
-      selectedIndex = allItems.indexOf(newSelected);
-      newSelected.element.classList.add('selected');
-      document.getElementById('content').textContent = newSelected.name;
-    }
+selectedIndex = -1;
   }
+}
+
+function startEditing(itemData) {
+  if (currentInput) {
+    currentInput.remove();
+    currentInput = null;
+  }
+
+  const nameEl = itemData.element.querySelector('.name');
+  const parentData = itemData.parent === null ? treeData : itemData.parent;
+
+  nameEl.style.display = 'none';
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'inline-input';
+  input.value = itemData.name;
+  input.select();
+
+  nameEl.parentNode.insertBefore(input, nameEl.nextSibling);
+  currentInput = input;
+  input.focus();
+
+  const cancelEditing = () => {
+    if (currentInput === input) {
+      currentInput = null;
+      input.remove();
+      nameEl.style.display = '';
+    }
+  };
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const newName = input.value;
+      if (validateName(newName, parentData, itemData.name)) {
+        const trimmedName = newName.trim();
+        updateItemName(itemData, trimmedName);
+        cancelEditing();
+        refreshTree(true);
+        const newItem = allItems.find(i => i.name === trimmedName);
+        if (newItem) {
+          selectItem(newItem);
+        }
+      } else {
+        cancelEditing();
+      }
+    } else if (e.key === 'Escape') {
+      cancelEditing();
+    }
+  });
+
+  input.addEventListener('blur', () => {
+    cancelEditing();
+  });
 }
 
 function refreshTree(keepExpanded = false) {
   const expandedNames = keepExpanded
     ? allItems.filter(item => item.isFolder && item.element.classList.contains('expanded')).map(item => item.name)
     : [];
+
+  const selectedName = selectedIndex !== -1 && allItems[selectedIndex] ? allItems[selectedIndex].name : null;
 
   const treeContainer = document.getElementById('tree');
   treeContainer.innerHTML = '';
@@ -199,6 +258,13 @@ function refreshTree(keepExpanded = false) {
         item.childrenElement.classList.add('visible');
       }
     });
+  }
+
+  if (selectedName) {
+    const itemToSelect = allItems.find(i => i.name === selectedName);
+    if (itemToSelect) {
+      selectItem(itemToSelect);
+    }
   }
 
   updateVisibleItems();
@@ -243,6 +309,7 @@ function renderTree(data, parentEl, depth = 0, parentData = null) {
     const nameEl = document.createElement('span');
     nameEl.className = 'name';
     nameEl.textContent = item.name;
+    nameEl.addEventListener('dblclick', () => startEditing(itemData));
 
     const itemContent = document.createElement('div');
     itemContent.className = 'item-content';
@@ -368,6 +435,12 @@ function handleKeydown(e) {
       e.preventDefault();
       if (currentItem) {
         selectItem(currentItem);
+      }
+      break;
+    case 'F2':
+      e.preventDefault();
+      if (currentItem && document.activeElement === document.getElementById('sidebar')) {
+        startEditing(currentItem);
       }
       break;
   }
