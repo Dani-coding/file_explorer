@@ -22,17 +22,194 @@ const treeData = {
 
 let allItems = [];
 let selectedIndex = -1;
+let currentInput = null;
 
-function createId() {
-  return 'item-' + Math.random().toString(36).substr(2, 9);
+function createId(name) {
+  return 'item-' + name;
 }
 
-function renderTree(data, parentEl, depth = 0) {
+function validateName(name, parentData) {
+  const trimmed = name.trim();
+  if (trimmed.length === 0) return false;
+  const firstChar = trimmed.charAt(0);
+  if (!/[a-zA-Z0-9_]/.test(firstChar)) return false;
+
+  if (parentData.children) {
+    const exists = parentData.children.some(child => child.name === trimmed);
+    if (exists) return false;
+  }
+
+  return true;
+}
+
+function getParentFolder() {
+  if (selectedIndex === -1) {
+    return treeData;
+  }
+
+  const currentItem = allItems[selectedIndex];
+  if (!currentItem) return null;
+
+  if (currentItem.isFolder) {
+    const isExpanded = currentItem.element.classList.contains('expanded');
+    if (isExpanded) {
+      return currentItem;
+    } else {
+      return currentItem.parent || treeData;
+    }
+  } else {
+    return currentItem.parent || treeData;
+  }
+}
+
+function showInlineInput(parentData, type) {
+  if (currentInput) {
+    currentInput.remove();
+    currentInput = null;
+  }
+
+  let targetContainer;
+  if (parentData === treeData) {
+    targetContainer = document.getElementById('tree');
+  } else if (parentData && parentData.childrenElement) {
+    targetContainer = parentData.childrenElement;
+    if (!targetContainer.classList.contains('visible')) {
+      targetContainer.classList.add('visible');
+    }
+  } else {
+    return;
+  }
+
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'inline-input';
+  input.placeholder = type === 'folder' ? 'Nombre de carpeta' : 'Nombre de archivo';
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'tree-item';
+  const depth = parentData === treeData ? 0 : (parentData.depth + 1);
+  wrapper.style.paddingLeft = (depth * 16 + 8) + 'px';
+  wrapper.appendChild(input);
+
+  targetContainer.appendChild(wrapper);
+
+  currentInput = input;
+  input.focus();
+
+  const cleanup = () => {
+    if (currentInput === input) {
+      currentInput = null;
+      wrapper.remove();
+    }
+  };
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const name = input.value;
+      if (validateName(name, parentData)) {
+        const trimmedName = name.trim();
+        createItem(trimmedName, type, parentData);
+        if (currentInput === input) {
+          currentInput = null;
+          wrapper.remove();
+        }
+      } else {
+        cleanup();
+      }
+    } else if (e.key === 'Escape') {
+      cleanup();
+    }
+  });
+
+  input.addEventListener('blur', () => {
+    cleanup();
+  });
+}
+
+function createItem(name, type, parentData) {
+  const newItem = type === 'folder'
+    ? { name, type: 'folder', children: [] }
+    : { name, type: 'file' };
+
+  if (!parentData.children) {
+    parentData.children = [];
+  }
+  parentData.children.push(newItem);
+
+  refreshTree(true);
+
+  const newItemData = allItems.find(item => item.name === name);
+  if (newItemData) {
+    selectedIndex = allItems.indexOf(newItemData);
+    newItemData.element.classList.add('selected');
+    document.getElementById('content').textContent = newItemData.name;
+  }
+}
+
+function deleteItem() {
+  if (selectedIndex === -1) return;
+
+  const currentItem = allItems[selectedIndex];
+  if (!currentItem) return;
+
+  const parent = currentItem.parent;
+  const parentData = parent === null ? treeData : parent;
+
+  if (!parentData.children) return;
+
+  const index = parentData.children.findIndex(child => child.name === currentItem.name);
+  if (index === -1) return;
+
+  const confirmDelete = confirm(`¿Eliminar '${currentItem.name}'? Se eliminará todo su contenido.`);
+  if (!confirmDelete) return;
+
+  parentData.children.splice(index, 1);
+
+  refreshTree(true);
+
+  if (parentData === treeData) {
+    selectedIndex = -1;
+  } else {
+    const newSelected = allItems.find(item => item === parentData);
+    if (newSelected) {
+      selectedIndex = allItems.indexOf(newSelected);
+      newSelected.element.classList.add('selected');
+      document.getElementById('content').textContent = newSelected.name;
+    }
+  }
+}
+
+function refreshTree(keepExpanded = false) {
+  const expandedNames = keepExpanded
+    ? allItems.filter(item => item.isFolder && item.element.classList.contains('expanded')).map(item => item.name)
+    : [];
+
+  const treeContainer = document.getElementById('tree');
+  treeContainer.innerHTML = '';
+  allItems = [];
+  selectedIndex = -1;
+  renderTree(treeData, treeContainer, 0, null);
+
+  if (keepExpanded) {
+    expandedNames.forEach(name => {
+      const item = allItems.find(i => i.name === name);
+      if (item && item.childrenElement) {
+        item.element.classList.remove('collapsed');
+        item.element.classList.add('expanded');
+        item.childrenElement.classList.add('visible');
+      }
+    });
+  }
+
+  updateVisibleItems();
+}
+
+function renderTree(data, parentEl, depth = 0, parentData = null) {
   if (!data.children) return;
 
   data.children.forEach((item) => {
     const isFolder = item.type === 'folder';
-    const id = createId();
+    const id = createId(item.name);
 
     const itemData = {
       id,
@@ -40,6 +217,7 @@ function renderTree(data, parentEl, depth = 0) {
       isFolder,
       children: item.children || null,
       depth,
+      parent: parentData,
       element: null,
       childrenElement: null
     };
@@ -47,7 +225,6 @@ function renderTree(data, parentEl, depth = 0) {
 
     const itemEl = document.createElement('div');
     itemEl.className = 'tree-item collapsed';
-    itemEl.dataset.id = id;
 
     const chevron = document.createElement('span');
     chevron.className = 'chevron' + (isFolder ? '' : ' empty');
@@ -74,7 +251,7 @@ function renderTree(data, parentEl, depth = 0) {
       parentEl.appendChild(childrenContainer);
       itemData.childrenElement = childrenContainer;
 
-      renderTree(item, childrenContainer, depth + 1);
+      renderTree(item, childrenContainer, depth + 1, itemData);
     }
 
     itemEl.addEventListener('click', (e) => {
@@ -186,8 +363,26 @@ function handleKeydown(e) {
 
 document.getElementById('sidebar').addEventListener('keydown', handleKeydown);
 
+document.getElementById('btn-new-folder').addEventListener('click', () => {
+  const parent = getParentFolder();
+  if (parent) {
+    showInlineInput(parent, 'folder');
+  }
+});
+
+document.getElementById('btn-new-file').addEventListener('click', () => {
+  const parent = getParentFolder();
+  if (parent) {
+    showInlineInput(parent, 'file');
+  }
+});
+
+document.getElementById('btn-delete').addEventListener('click', () => {
+  deleteItem();
+});
+
 const treeContainer = document.getElementById('tree');
-renderTree(treeData, treeContainer);
+renderTree(treeData, treeContainer, 0, null);
 updateVisibleItems();
 
 if (allItems.length > 0) {
