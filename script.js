@@ -228,7 +228,17 @@ function renderTree(data, parentEl, depth = 0, parentData = null) {
 
     const chevron = document.createElement('span');
     chevron.className = 'chevron' + (isFolder ? '' : ' empty');
-    if (isFolder) chevron.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M5 3l5 5-5 5"/></svg>';
+
+    const isEmptyFolder = isFolder && (!item.children || item.children.length === 0);
+
+    if (isFolder) {
+      if (isEmptyFolder) {
+        itemEl.className = 'tree-item expanded';
+        chevron.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M3 5l5 5 5-5"/></svg>';
+      } else {
+        chevron.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.5" d="M5 3l5 5-5 5"/></svg>';
+      }
+    }
 
     const nameEl = document.createElement('span');
     nameEl.className = 'name';
@@ -245,13 +255,15 @@ function renderTree(data, parentEl, depth = 0, parentData = null) {
     parentEl.appendChild(itemEl);
     itemData.element = itemEl;
 
-    if (isFolder && item.children && item.children.length > 0) {
+    if (isFolder) {
       const childrenContainer = document.createElement('div');
-      childrenContainer.className = 'children';
+      childrenContainer.className = 'children' + (isEmptyFolder ? ' visible' : '');
       parentEl.appendChild(childrenContainer);
       itemData.childrenElement = childrenContainer;
 
-      renderTree(item, childrenContainer, depth + 1, itemData);
+      if (item.children && item.children.length > 0) {
+        renderTree(item, childrenContainer, depth + 1, itemData);
+      }
     }
 
     itemEl.addEventListener('click', (e) => {

@@ -40,16 +40,25 @@ Crear función `getParentFolder()` que retorne la carpeta donde crear:
 
 ## 4. Validación de Nombres
 
-**Función**: `validateName(name)`
+**Función**: `validateName(name, parentData)`
 
 **Reglas**:
 - Antes de validar, hacer `trim()` del nombre
-- Retorna `true` si: no vacío Y primer carácter es `[a-zA-Z0-9_]`
-- Retorna `false` si: vacío (después de trim) o primer carácter no válido
+- Retorna `true` si:
+  - No vacío Y primer carácter es `[a-zA-Z0-9_]`
+  - Y NO existe otro elemento con el mismo nombre en `parentData.children`
+- Retorna `false` si:
+  - Vacío (después de trim)
+  - Primer carácter no válido
+  - Nombre duplicado dentro de la misma carpeta
 
 **Comportamiento al fallar**:
 - Cancelar el input
 - No crear nada
+
+**Validación de duplicados**:
+- Comprobar que el nombre no exista ya en `parentData.children`
+- Si existe, cancelar la creación
 
 ## 5. Crear Elemento en treeData
 
@@ -87,6 +96,33 @@ Después de cualquier cambio en treeData:
 - Limpiar `allItems = []`
 - Re-renderizar árbol completo
 - Actualizar `window.visibleItems`
+- Mantener estado de carpetas expandidas (opcional, controlado por parámetro `keepExpanded`)
+
+**Función refreshTree**:
+```javascript
+function refreshTree(keepExpanded = false) {
+  const expandedNames = keepExpanded
+    ? allItems.filter(item => item.isFolder && item.element.classList.contains('expanded'))
+        .map(item => item.name)
+    : [];
+
+  // ... re-render ...
+
+  if (keepExpanded) {
+    expandedNames.forEach(name => {
+      const item = allItems.find(i => i.name === name);
+      if (item && item.childrenElement) {
+        item.element.classList.add('expanded');
+        item.childrenElement.classList.add('visible');
+      }
+    });
+  }
+}
+```
+
+**Usos**:
+- `refreshTree()` - sin mantener expansión (ej: al inicio)
+- `refreshTree(true)` - manteniendo expansión (ej: después de crear/eliminar)
 
 ## 8. Archivos a Modificar
 
@@ -109,19 +145,23 @@ Después de cualquier cambio en treeData:
 ### Crear carpeta
 1. Usuario hace click en "Nueva Carpeta"
 2. Se determina la carpeta padre con `getParentFolder()`
-3. Se crea un input inline al inicio de los hijos de esa carpeta
+3. Se crea un input inline al final de los hijos de esa carpeta
 4. Usuario escribe nombre y presiona Enter
-5. Se valida el nombre con `validateName()`
-6. Si válido: se crea el objeto en treeData, se re-renderiza, se selecciona el nuevo item
+5. Se valida el nombre con `validateName(name, parentData)`:
+   - Verifica que no esté vacío y primer carácter sea válido
+   - Verifica que no exista un elemento con el mismo nombre en esa carpeta
+6. Si válido: se crea el objeto en treeData, se re-renderiza (manteniendo carpetas expandidas), se selecciona el nuevo item
 7. Si no válido: se cancela el input
 
 ### Crear archivo
 1. Usuario hace click en "Nuevo Archivo"
 2. Se determina la carpeta padre con `getParentFolder()`
-3. Se crea un input inline al inicio de los hijos de esa carpeta
+3. Se crea un input inline al final de los hijos de esa carpeta
 4. Usuario escribe nombre y presiona Enter
-5. Se valida el nombre con `validateName()`
-6. Si válido: se crea el objeto en treeData, se re-renderiza, se selecciona el nuevo item
+5. Se valida el nombre con `validateName(name, parentData)`:
+   - Verifica que no esté vacío y primer carácter sea válido
+   - Verifica que no exista un elemento con el mismo nombre en esa carpeta
+6. Si válido: se crea el objeto en treeData, se re-renderiza (manteniendo carpetas expandidas), se selecciona el nuevo item
 7. Si no válido: se cancela el input
 
 ### Eliminar
@@ -135,8 +175,42 @@ Después de cualquier cambio en treeData:
    - Seleccionar el padre del elemento eliminado
 5. Si cancelado → no hacer nada
 
-## 11. Notas Adicionales
+## 11. Carpetas Vacías
+
+Las carpetas sin contenido se renderizan con el carot en estado "expandido" (ˇ) aunque no tengan hijos.
+
+**Comportamiento**:
+- El carot siempre apunta hacia abajo (ˇ) para carpetas vacías
+- Se crea un `childrenElement` vacío pero visible
+- Esto permite crear contenido dentro de carpetas vacías
+
+**Lógica en renderTree**:
+```javascript
+const isEmptyFolder = isFolder && (!item.children || item.children.length === 0);
+
+if (isEmptyFolder) {
+  itemEl.className = 'tree-item expanded';
+  childrenContainer.className = 'children visible';
+}
+```
+
+## 12. Identificadores
+
+**Anterior**: Se usaban IDs aleatorios generados con `Math.random()`
+**Actual**: Se usan los nombres de los elementos como identificadores
+
+**Función createId**:
+```javascript
+function createId(name) {
+  return 'item-' + name;
+}
+```
+
+**Razón**: Los IDs aleatorios cambiaban en cada renderizado, causando problemas al mantener el estado de carpetas expandidas. Usar nombres es más estable.
+
+## 13. Notas Adicionales
 
 - La raíz "proyecto" no se puede seleccionar directamente
 - Los botones pueden estar deshabilitados cuando no hay selección válida
 - Después de crear, la carpeta debe mantenerse expandida para ver el nuevo elemento
+- Los elementos se identifican por nombre, no por ID
