@@ -1,0 +1,100 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #1e1e1e;
+  color: #cccccc;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.container {
+  display: flex;
+  height: 100vh;
+}
+
+.sidebar {
+  width: 250px;
+  background: #252526;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.sidebar:focus {
+  outline: none;
+}
+
+.tree {
+  padding: 4px 0;
+}
+
+.tree-item {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  cursor: pointer;
+  user-select: none;
+  min-height: 22px;
+}
+
+.tree-item:hover {
+  background: #2a2d2e;
+}
+
+.tree-item.selected {
+  background: #37373d;
+}
+
+.item-content {
+  display: flex;
+  align-items: center;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+
+.chevron {
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-right: 4px;
+}
+
+.chevron.empty {
+  visibility: hidden;
+}
+
+.chevron svg {
+  width: 12px;
+  height: 12px;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.children {
+  display: none;
+}
+
+.children.visible {
+  display: block;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.content {
+  font-size: 18px;
+}
