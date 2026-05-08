@@ -46,15 +46,11 @@ explorer.onRename((oldItem, newItem) => {
 });
 
 document.getElementById('btn-new-folder').addEventListener('click', () => {
-  const parent = explorer.getSelected();
-  const parentName = parent ? parent.name : null;
-  explorer.createItem('folder', 'NuevaCarpeta', parentName);
+  explorer.startCreate('folder');
 });
 
 document.getElementById('btn-new-file').addEventListener('click', () => {
-  const parent = explorer.getSelected();
-  const parentName = parent ? parent.name : null;
-  explorer.createItem('file', 'NuevoArchivo.txt', parentName);
+  explorer.startCreate('file');
 });
 
 document.getElementById('btn-delete').addEventListener('click', () => {

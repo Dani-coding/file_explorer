@@ -189,8 +189,8 @@ class FileExplorer {
 
     const wrapper = document.createElement('div');
     wrapper.className = 'tree-item';
-    const depth = parentData === this._data ? 0 : (parentData.depth + 1);
-    wrapper.style.paddingLeft = (depth * 16 + 8) + 'px';
+    const depth = parentData === this._data ? 0 : parentData.depth;
+    wrapper.style.paddingLeft = ((depth + 1) * 16 + 8) + 'px';
     wrapper.appendChild(input);
 
     targetContainer.appendChild(wrapper);
@@ -1062,6 +1062,14 @@ class FileExplorer {
 
   refresh() {
     this._refreshTree();
+    return this;
+  }
+
+  startCreate(type) {
+    const parent = this._getParentFolder();
+    if (parent) {
+      this._showInlineInput(parent, type);
+    }
     return this;
   }
 
