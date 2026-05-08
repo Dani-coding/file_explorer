@@ -27,6 +27,7 @@ const explorer = new FileExplorer(sidebar, {
   data: treeData,
   withResize: true,
   withToolbar: true,
+  initialSelection: 'styles.css',
   rootName: 'proyecto'
 });
 
@@ -45,3 +46,9 @@ explorer.onDelete((item) => {
 explorer.onRename((oldItem, newItem) => {
   console.log('Renombrado:', oldItem.name, '->', newItem.name);
 });
+
+// Mostrar selección inicial
+const initial = explorer.getSelected();
+if (initial) {
+  content.textContent = initial.name;
+}

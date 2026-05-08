@@ -375,7 +375,7 @@ class FileExplorer {
     });
   }
 
-  _refreshTree(keepExpanded = false) {
+  _refreshTree(keepExpanded = false, initialSelectionName = null) {
     const expandedNames = keepExpanded
       ? this._items.filter(item => item.isFolder && item.element && item.element.classList.contains('expanded')).map(item => item.name)
       : [];
@@ -400,11 +400,19 @@ class FileExplorer {
       });
     }
 
-    if (selectedName) {
-      const itemToSelect = this._items.find(i => i.name === selectedName);
-      if (itemToSelect) {
-        this._selectItem(itemToSelect);
-      }
+    // Aplicar selección: priority 1 = initialSelectionName, 2 = previous selection, 3 = first item
+    let itemToSelect = null;
+    
+    if (initialSelectionName) {
+      itemToSelect = this._items.find(i => i.name === initialSelectionName);
+    } else if (selectedName) {
+      itemToSelect = this._items.find(i => i.name === selectedName);
+    } else if (this._items.length > 0) {
+      itemToSelect = this._items[0];
+    }
+
+    if (itemToSelect) {
+      this._selectItem(itemToSelect);
     }
 
     this._updateVisibleItems();
@@ -518,8 +526,23 @@ class FileExplorer {
 
   _selectItem(itemData) {
     this.container.querySelectorAll('.tree-item').forEach(el => el.classList.remove('selected'));
-    itemData.element.classList.add('selected');
+    if (itemData.element) {
+      itemData.element.classList.add('selected');
+    }
     this._selectedIndex = this._items.indexOf(itemData);
+    
+    // Expandir padres para que el item sea visible
+    let parent = itemData.parent;
+    while (parent && parent !== this._data) {
+      if (parent.element && parent.element.classList.contains('collapsed')) {
+        parent.element.classList.remove('collapsed');
+        parent.element.classList.add('expanded');
+        if (parent.childrenElement) {
+          parent.childrenElement.classList.add('visible');
+        }
+      }
+      parent = parent.parent;
+    }
     
     this._emit('select', itemData);
   }
@@ -968,23 +991,20 @@ class FileExplorer {
   // ==================== API PÚBLICA ====================
 
   setData(data) {
+    // 1. Guardar datos
     this._data = JSON.parse(JSON.stringify(data));
-    this._refreshTree();
-
-    // Selección inicial
-    if (this._selectedIndex === -1 && this._items.length > 0) {
-      let item = null;
-      
-      if (this.options.initialSelection) {
-        item = this._findItemDataByName(this.options.initialSelection);
+    
+    // 2. Determinar item inicial (buscar en datos crudos, no en items renderizados)
+    let initialName = null;
+    if (this.options.initialSelection) {
+      const found = this._findItemInTree(this._data, this.options.initialSelection);
+      if (found) {
+        initialName = this.options.initialSelection;
       }
-      
-      if (!item) {
-        item = this._items[0];
-      }
-      
-      this._selectItem(item);
     }
+    
+    // 3. Renderizar y aplicar selección inicial
+    this._refreshTree(false, initialName);
 
     return this;
   }
