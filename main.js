@@ -26,6 +26,7 @@ const content = document.getElementById('content');
 const explorer = new FileExplorer(sidebar, {
   data: treeData,
   withResize: true,
+  withToolbar: true,
   rootName: 'proyecto'
 });
 
@@ -44,25 +45,3 @@ explorer.onDelete((item) => {
 explorer.onRename((oldItem, newItem) => {
   console.log('Renombrado:', oldItem.name, '->', newItem.name);
 });
-
-document.getElementById('btn-new-folder').addEventListener('click', () => {
-  explorer.startCreate('folder');
-});
-
-document.getElementById('btn-new-file').addEventListener('click', () => {
-  explorer.startCreate('file');
-});
-
-document.getElementById('btn-delete').addEventListener('click', () => {
-  const selected = explorer.getSelected();
-  if (selected) {
-    explorer.deleteItem(selected.name);
-  }
-});
-
-const selected = explorer.getSelected();
-if (selected) {
-  content.textContent = selected.name;
-} else if (explorer.items.length > 0) {
-  explorer.setSelected(explorer.items[0].name);
-}

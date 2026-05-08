@@ -97,3 +97,30 @@
 .resizer.resizing {
   background: #007acc;
 }
+
+/* Toolbar */
+.file-explorer .toolbar {
+  display: flex;
+  gap: 4px;
+  padding: 8px;
+  background: #333333;
+  border-bottom: 1px solid #444444;
+}
+
+.file-explorer .toolbar button {
+  padding: 4px 8px;
+  background: #3c3c3c;
+  color: #cccccc;
+  border: 1px solid #555555;
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.file-explorer .toolbar button:hover {
+  background: #4a4a4a;
+}
+
+.file-explorer .toolbar button:active {
+  background: #555555;
+}

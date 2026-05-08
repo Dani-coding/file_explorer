@@ -7,6 +7,8 @@ class FileExplorer {
     this.options = {
       data: null,
       withResize: false,
+      withToolbar: false,
+      initialSelection: null,
       rootName: 'root',
       ...options
     };
@@ -50,6 +52,11 @@ class FileExplorer {
   _setupDOM() {
     this.container.classList.add('file-explorer');
     this.container.setAttribute('tabindex', '0');
+    
+    if (this.options.withToolbar) {
+      this._createToolbar();
+    }
+
     this._treeContainer = document.createElement('div');
     this._treeContainer.className = 'tree';
     this.container.appendChild(this._treeContainer);
@@ -61,6 +68,35 @@ class FileExplorer {
       document.querySelector('.container').appendChild(this._resizer);
       this._initResize();
     }
+  }
+
+  _createToolbar() {
+    const toolbar = document.createElement('div');
+    toolbar.className = 'toolbar';
+
+    const btnFolder = document.createElement('button');
+    btnFolder.textContent = 'Nueva Carpeta';
+    btnFolder.addEventListener('click', () => this._showInlineInput(this._getParentFolder(), 'folder'));
+
+    const btnFile = document.createElement('button');
+    btnFile.textContent = 'Nuevo Archivo';
+    btnFile.addEventListener('click', () => this._showInlineInput(this._getParentFolder(), 'file'));
+
+    const btnDelete = document.createElement('button');
+    btnDelete.textContent = 'Eliminar';
+    btnDelete.addEventListener('click', () => {
+      const selected = this._items[this._selectedIndex];
+      if (selected) {
+        this._deleteItem(selected.name);
+      }
+    });
+
+    toolbar.appendChild(btnFolder);
+    toolbar.appendChild(btnFile);
+    toolbar.appendChild(btnDelete);
+
+    this.container.appendChild(toolbar);
+    this._toolbar = toolbar;
   }
 
   _setupEvents() {
@@ -934,6 +970,22 @@ class FileExplorer {
   setData(data) {
     this._data = JSON.parse(JSON.stringify(data));
     this._refreshTree();
+
+    // Selección inicial
+    if (this._selectedIndex === -1 && this._items.length > 0) {
+      let item = null;
+      
+      if (this.options.initialSelection) {
+        item = this._findItemDataByName(this.options.initialSelection);
+      }
+      
+      if (!item) {
+        item = this._items[0];
+      }
+      
+      this._selectItem(item);
+    }
+
     return this;
   }
 
@@ -968,7 +1020,11 @@ class FileExplorer {
       parentData = this._getParentFolder();
     }
     
-    if (!parentData) return this;
+    if (!parentData) return false;
+    
+    if (!this._validateName(name, parentData)) {
+      return false;
+    }
     
     const newItem = type === 'folder'
       ? { name, type: 'folder', children: [] }
@@ -988,7 +1044,7 @@ class FileExplorer {
     }
 
     this._emit('create', newItem);
-    return this;
+    return true;
   }
 
   deleteItem(name) {
