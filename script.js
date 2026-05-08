@@ -23,9 +23,47 @@ const treeData = {
 let allItems = [];
 let selectedIndex = -1;
 let currentInput = null;
+let draggedItem = null;
+let dropIndicator = null;
+let currentDropTarget = null;
+let currentDropPosition = null;
+let expandTimer = null;
 
 function createId(name) {
   return 'item-' + name;
+}
+
+function findItemDataByName(name) {
+  return allItems.find(item => item.name === name);
+}
+
+function findParentData(itemData) {
+  if (!itemData.parent) {
+    return treeData;
+  }
+  return itemData.parent;
+}
+
+function isDescendant(targetItem, potentialAncestor) {
+  let parent = targetItem.parent;
+  while (parent) {
+    if (parent === potentialAncestor) {
+      return true;
+    }
+    parent = parent.parent;
+  }
+  return false;
+}
+
+function findItemInTree(data, name) {
+  if (data.name === name) return data;
+  if (data.children) {
+    for (const child of data.children) {
+      const found = findItemInTree(child, name);
+      if (found) return found;
+    }
+  }
+  return null;
 }
 
 function validateName(name, parentData, excludeName = null) {
@@ -314,6 +352,7 @@ function renderTree(data, parentEl, depth = 0, parentData = null) {
     const itemContent = document.createElement('div');
     itemContent.className = 'item-content';
     itemContent.style.paddingLeft = (depth * 16 + 8) + 'px';
+    itemContent.draggable = true;
     itemEl.appendChild(itemContent);
 
     itemContent.appendChild(chevron);
@@ -321,6 +360,17 @@ function renderTree(data, parentEl, depth = 0, parentData = null) {
 
     parentEl.appendChild(itemEl);
     itemData.element = itemEl;
+
+    itemContent.addEventListener('dragstart', (e) => onDragStart(e, itemData));
+    itemContent.addEventListener('dragend', onDragEnd);
+    itemContent.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'none';
+      onDragOver(e, itemData);
+    });
+    itemContent.addEventListener('dragenter', (e) => onDragEnter(e, itemData));
+    itemContent.addEventListener('dragleave', (e) => onDragLeave(e, itemData));
+    itemContent.addEventListener('drop', (e) => onDrop(e, itemData));
 
     if (isFolder) {
       const childrenContainer = document.createElement('div');
@@ -404,6 +454,17 @@ function navigate(direction) {
 }
 
 function handleKeydown(e) {
+  if (e.key === 'Escape' && draggedItem) {
+    onDragEnd(e);
+    return;
+  }
+
+  if (e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    e.preventDefault();
+    handleReorder(e.key === 'ArrowUp' ? 'up' : 'down');
+    return;
+  }
+
   const currentItem = allItems[selectedIndex];
 
   switch (e.key) {
@@ -445,6 +506,348 @@ function handleKeydown(e) {
       break;
   }
 }
+
+function getUniqueName(name, parentChildren, excludeItem) {
+  let newName = '_' + name;
+  let counter = 1;
+  
+  while (parentChildren.some(child => child.name === newName && child !== excludeItem)) {
+    newName = '_'.repeat(counter + 1) + name;
+    counter++;
+  }
+  
+  return newName;
+}
+
+function createDropIndicator() {
+  if (dropIndicator) return;
+  dropIndicator = document.createElement('div');
+  dropIndicator.className = 'drop-indicator';
+  document.getElementById('sidebar').appendChild(dropIndicator);
+}
+
+function removeDropIndicator() {
+  if (dropIndicator) {
+    dropIndicator.remove();
+    dropIndicator = null;
+  }
+}
+
+function positionDropIndicator(targetEl, position) {
+  if (!dropIndicator) return;
+  
+  const rect = targetEl.getBoundingClientRect();
+  const containerRect = document.getElementById('sidebar').getBoundingClientRect();
+  
+  let top;
+  if (position === 'inside') {
+    top = rect.top - containerRect.top + 11;
+  } else if (position === 'before') {
+    top = rect.top - containerRect.top;
+  } else {
+    top = rect.bottom - containerRect.top;
+  }
+  
+  dropIndicator.style.top = top + 'px';
+  dropIndicator.style.display = 'block';
+}
+
+function getDropPosition(targetItemData, mouseY) {
+  const targetEl = targetItemData.element;
+  const rect = targetEl.getBoundingClientRect();
+  const relativeY = mouseY - rect.top;
+  const isUpperHalf = relativeY < rect.height / 2;
+  
+  if (targetItemData.isFolder) {
+    const isExpanded = targetEl.classList.contains('expanded');
+    if (isExpanded && !isUpperHalf) {
+      const treeItem = findItemInTree(treeData, targetItemData.name);
+      if (treeItem && treeItem.children && treeItem.children.length > 0) {
+        return 'inside';
+      }
+    }
+  }
+  
+  return isUpperHalf ? 'before' : 'after';
+}
+
+function scheduleExpand(targetItemData) {
+  cancelExpand();
+  const folderName = targetItemData.name;
+  const targetEl = targetItemData.element;
+  expandTimer = setTimeout(() => {
+    if (targetEl && targetEl.parentNode && targetEl.classList.contains('collapsed')) {
+      const itemData = allItems.find(item => item.element === targetEl);
+      if (itemData) {
+        toggleFolder(itemData);
+      }
+    }
+  }, 300);
+}
+
+function cancelExpand() {
+  if (expandTimer) {
+    clearTimeout(expandTimer);
+    expandTimer = null;
+  }
+}
+
+function findItemAndParentInTree(data, name, parent = null) {
+  if (data.name === name) return { item: data, parent };
+  if (data.children) {
+    for (const child of data.children) {
+      const result = findItemAndParentInTree(child, name, data);
+      if (result) return result;
+    }
+  }
+  return null;
+}
+
+function isDescendantInTree(itemName, potentialAncestorName) {
+  function check(data) {
+    if (data.name === itemName) return true;
+    if (data.children) {
+      for (const child of data.children) {
+        if (check(child)) return true;
+      }
+    }
+    return false;
+  }
+  const ancestor = findItemInTree(treeData, potentialAncestorName);
+  if (!ancestor || !ancestor.children) return false;
+  return ancestor.children.some(child => child.name === itemName || check(child));
+}
+
+function moveItem(itemData, targetFolder, insertBeforeItem) {
+  const itemInfo = findItemAndParentInTree(treeData, itemData.name);
+  if (!itemInfo) return false;
+  
+  const { item: itemToMove, parent: oldParent } = itemInfo;
+  
+  const targetFolderData = findItemInTree(treeData, targetFolder.name);
+  if (!targetFolderData || targetFolderData.type === 'file') return false;
+  
+  if (itemData.name === targetFolder.name) return false;
+  
+  function checkDescendant(ancestor) {
+    if (!ancestor.children) return false;
+    for (const child of ancestor.children) {
+      if (child.name === itemData.name) return true;
+      if (checkDescendant(child)) return true;
+    }
+    return false;
+  }
+  if (targetFolder.isFolder && checkDescendant(targetFolderData)) return false;
+  
+  const indexInOld = oldParent.children.findIndex(c => c.name === itemData.name);
+  if (indexInOld !== -1) {
+    oldParent.children.splice(indexInOld, 1);
+  }
+  
+  if (insertBeforeItem === null) {
+    if (!targetFolderData.children) targetFolderData.children = [];
+    targetFolderData.children.push(itemToMove);
+  } else {
+    const insertInfo = findItemAndParentInTree(targetFolderData, insertBeforeItem.name);
+    if (insertInfo) {
+      const insertIndex = targetFolderData.children.findIndex(c => c.name === insertBeforeItem.name);
+      targetFolderData.children.splice(insertIndex, 0, itemToMove);
+    } else {
+      targetFolderData.children.push(itemToMove);
+    }
+  }
+  
+  return true;
+}
+
+function handleReorder(direction) {
+  if (selectedIndex === -1) return;
+  
+  const currentItem = allItems[selectedIndex];
+  if (!currentItem) return;
+  
+  let parentItemData = currentItem.parent;
+  while (parentItemData && !parentItemData.isFolder) {
+    parentItemData = parentItemData.parent;
+  }
+  
+  const parentData = parentItemData ? findItemInTree(treeData, parentItemData.name) : treeData;
+  if (!parentData || !parentData.children) return;
+  
+  const siblings = parentData.children;
+  const currentIdx = siblings.findIndex(s => s.name === currentItem.name);
+  
+  if (currentIdx === -1) return;
+  
+  const newIdx = direction === 'up' ? currentIdx - 1 : currentIdx + 1;
+  if (newIdx < 0 || newIdx >= siblings.length) return;
+  
+  const [item] = siblings.splice(currentIdx, 1);
+  siblings.splice(newIdx, 0, item);
+  
+  refreshTree(true);
+  
+  const reorderedItem = allItems.find(item => item.name === currentItem.name);
+  if (reorderedItem) {
+    selectItem(reorderedItem);
+  }
+}
+
+function onDragStart(e, itemData) {
+  draggedItem = itemData;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', itemData.name);
+  
+  if (itemData.isFolder && itemData.element.classList.contains('expanded')) {
+    toggleFolder(itemData);
+  }
+  
+  setTimeout(() => {
+    itemData.element.style.opacity = '0.5';
+  }, 0);
+}
+
+function onDragEnd(e) {
+  if (draggedItem) {
+    draggedItem.element.style.opacity = '';
+  }
+  
+  cancelExpand();
+  removeDropIndicator();
+  
+  if (currentDropTarget) {
+    currentDropTarget = null;
+  }
+  
+  draggedItem = null;
+  currentDropPosition = null;
+}
+
+function onDragOver(e, targetItemData) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  
+  if (!draggedItem || targetItemData.name === draggedItem.name) return;
+  
+  if (targetItemData.isFolder && isDescendantInTree(draggedItem.name, targetItemData.name)) return;
+  
+  const position = getDropPosition(targetItemData, e.clientY);
+  currentDropPosition = position;
+  currentDropTarget = targetItemData;
+  
+  createDropIndicator();
+  positionDropIndicator(targetItemData.element, position);
+}
+
+function onDragEnter(e, targetItemData) {
+  e.preventDefault();
+  if (!draggedItem || !targetItemData.isFolder) return;
+  if (targetItemData.element.classList.contains('collapsed')) {
+    scheduleExpand(targetItemData);
+  }
+}
+
+function onDragLeave(e, targetItemData) {
+  if (!currentDropTarget) return;
+  
+  const related = e.relatedTarget;
+  if (related && targetItemData.element.contains(related)) return;
+  
+  cancelExpand();
+}
+
+function onDrop(e, targetItemData) {
+  e.preventDefault();
+  
+  if (!draggedItem || !currentDropTarget || !currentDropPosition) {
+    onDragEnd(e);
+    return;
+  }
+  
+  const position = currentDropPosition;
+  const positionData = currentDropTarget;
+  
+  cancelExpand();
+  removeDropIndicator();
+  
+  positionData.element.classList.remove('drop-target');
+  
+  let insertBeforeItem = null;
+  let targetFolderData = null;
+  
+  if (position === 'inside') {
+    insertBeforeItem = null;
+    targetFolderData = findItemInTree(treeData, positionData.name);
+  } else {
+    const posItemInfo = findItemAndParentInTree(treeData, positionData.name);
+    if (!posItemInfo) {
+      onDragEnd(e);
+      return;
+    }
+    
+    const parentOfPos = posItemInfo.parent;
+    
+    if (position === 'before') {
+      insertBeforeItem = findItemInTree(treeData, positionData.name);
+    } else {
+      const siblings = parentOfPos ? parentOfPos.children : treeData.children;
+      const posIndex = siblings.findIndex(c => c.name === positionData.name);
+      insertBeforeItem = posIndex < siblings.length - 1 ? siblings[posIndex + 1] : null;
+    }
+    
+    targetFolderData = parentOfPos || treeData;
+  }
+  
+  if (!targetFolderData) {
+    onDragEnd(e);
+    return;
+  }
+  
+  const moved = moveItem(draggedItem, targetFolderData, insertBeforeItem);
+  
+  if (moved) {
+    refreshTree(true);
+    
+    const movedItemData = allItems.find(item => item.name === draggedItem.name);
+    if (movedItemData) {
+      selectItem(movedItemData);
+    }
+    
+    if (targetFolderData && targetFolderData.name !== treeData.name) {
+      const targetFolderItemData = allItems.find(item => item.name === targetFolderData.name);
+      if (targetFolderItemData && targetFolderItemData.isFolder) {
+        toggleFolder(targetFolderItemData);
+        toggleFolder(targetFolderItemData);
+      }
+    }
+  }
+  
+  onDragEnd(e);
+}
+
+document.getElementById('sidebar').addEventListener('contextmenu', (e) => {
+  if (draggedItem) {
+    e.preventDefault();
+    onDragEnd(e);
+  }
+});
+
+document.getElementById('sidebar').addEventListener('drop', (e) => {
+  e.preventDefault();
+});
+
+document.getElementById('sidebar').addEventListener('dragover', (e) => {
+  e.preventDefault();
+  if (!draggedItem) {
+    removeDropIndicator();
+  }
+});
+
+document.getElementById('tree').addEventListener('dragleave', (e) => {
+  if (!document.getElementById('tree').contains(e.relatedTarget)) {
+    removeDropIndicator();
+  }
+});
 
 document.getElementById('sidebar').addEventListener('keydown', handleKeydown);
 

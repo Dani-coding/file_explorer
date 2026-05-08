@@ -363,3 +363,249 @@ function createId(name) {
 - Los botones pueden estar deshabilitados cuando no hay selección válida
 - Después de crear, la carpeta debe mantenerse expandida para ver el nuevo elemento
 - Los elementos se identifican por nombre, no por ID
+
+---
+
+# Move - Drag & Drop
+
+## Resumen
+
+Funcionalidad que permite mover elementos (archivos/carpetas) arrastrándolos a nuevas posiciones dentro del árbol.
+
+---
+
+## Comportamiento
+
+| Feature | Estado |
+|---------|--------|
+| Arrastrar archivo/carpeta a otra posición | ✅ |
+| Carpeta arrastrada se cierra al iniciar drag | ✅ |
+| Soltar dentro de carpeta abierta | ✅ |
+| Reordenar entre hermanos (misma carpeta) | ✅ |
+| Ctrl+↑↓ para reordenar | ✅ |
+| Escape para cancelar drag | ✅ |
+| Click derecho para cancelar drag | ✅ |
+| Carpeta dentro de sí misma (prohibido) | ✅ |
+| Conflicto de nombre → `_nombre`, `__nombre` | ✅ |
+| Indicador visual (línea azul) | ✅ |
+| Expansión automática de carpeta colapsada (0.3s hover) | ✅ |
+
+---
+
+## Variables Globales
+
+```javascript
+let draggedItem = null;
+let dropIndicator = null;
+let currentDropTarget = null;
+let currentDropPosition = null;
+let expandTimer = null;
+```
+
+---
+
+## Funciones Principales
+
+### Drag & Drop
+
+| Función | Descripción |
+|---------|-------------|
+| `onDragStart(e, itemData)` | Captura item, cierra carpeta si abierta, opacidad reducida |
+| `onDragEnd(e)` | Limpia estado, cancela timer, restaura cursor |
+| `onDragOver(e, targetItemData)` | Muestra indicador de posición (before/after/inside) |
+| `onDragEnter(e, targetItemData)` | Inicia timer de expansión si carpeta colapsada |
+| `onDragLeave(e, targetItemData)` | Cancela timer de expansión |
+| `onDrop(e, targetItemData)` | Ejecuta move, refresh, restaura selección |
+
+### Lógica de Movimiento
+
+| Función | Descripción |
+|---------|-------------|
+| `moveItem(itemData, targetFolder, insertBeforeItem)` | Mueve elemento en treeData |
+| `findItemAndParentInTree(data, name, parent)` | Busca item y su padre en treeData |
+| `isDescendantInTree(itemName, ancestorName)` | Verifica si item es descendiente |
+| `findItemInTree(data, name)` | Busca item por nombre en treeData |
+
+### Utilidades
+
+| Función | Descripción |
+|---------|-------------|
+| `scheduleExpand(targetItemData)` | Timer 300ms para expandir carpeta |
+| `cancelExpand()` | Cancela timer de expansión |
+| `createDropIndicator()` | Crea línea visual |
+| `positionDropIndicator(targetEl, position)` | Posiciona línea (before/after/inside) |
+| `removeDropIndicator()` | Elimina línea |
+| `getDropPosition(targetItemData, mouseY)` | Calcula posición según cursor |
+| `handleReorder(direction)` | Ctrl+↑↓ reordena en misma carpeta |
+
+---
+
+## Lógica de Expansión Automática
+
+```
+dragenter sobre carpeta COLLAPSED → scheduleExpand() → timer 300ms
+    ↓
+dragleave antes de 300ms → cancelExpand() → NO se expande
+    ↓
+timer completa → toggleFolder() → carpeta se expande
+```
+
+**Nota**: Se usa `dragenter` en lugar de `dragover` porque dragover se dispara constantemente. `dragenter` se dispara una vez al entrar en el elemento.
+
+---
+
+## Lógica de Drop
+
+### Indicador de posición
+
+- Mitad superior del elemento → `before` (línea encima)
+- Mitad inferior del elemento → `after` (línea debajo)
+- Carpeta abierta + mitad inferior → `inside` (línea dentro de carpeta)
+
+### Ejecución del move
+
+1. Validar que destino no sea archivo
+2. Validar que no se mueva carpeta dentro de sí misma (evitar ciclos)
+3. Remover del padre actual usando `findItemAndParentInTree`
+4. Insertar en nueva posición
+5. `refreshTree(true)` + restaurar selección
+
+---
+
+## Lógica de moveItem
+
+```javascript
+function moveItem(itemData, targetFolder, insertBeforeItem) {
+  // 1. Encontrar item y su padre actual
+  const { item: itemToMove, parent: oldParent } = findItemAndParentInTree(treeData, itemData.name);
+  
+  // 2. Validar destino
+  const targetFolderData = findItemInTree(treeData, targetFolder.name);
+  if (!targetFolderData || targetFolderData.type === 'file') return false;
+  
+  // 3. Verificar que no se mueva carpeta dentro de sí misma
+  if (checkDescendant(targetFolderData)) return false;
+  
+  // 4. Remover del padre actual
+  oldParent.children.splice(indexInOld, 1);
+  
+  // 5. Insertar en nueva posición
+  if (insertBeforeItem === null) {
+    targetFolderData.children.push(itemToMove);
+  } else {
+    targetFolderData.children.splice(insertIndex, 0, itemToMove);
+  }
+  
+  return true;
+}
+```
+
+---
+
+## Estilos CSS
+
+```css
+.sidebar {
+  position: relative; /* Contenedor para drop-indicator */
+}
+
+.drop-indicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #007acc;
+  pointer-events: none;
+  z-index: 1000;
+}
+```
+
+---
+
+## Atajos de Teclado
+
+| Atajo | Acción |
+|-------|--------|
+| Escape | Cancela drag activo |
+| Ctrl+↑ | Mueve elemento hacia arriba |
+| Ctrl+↓ | Mueve elemento hacia abajo |
+
+---
+
+## Casos de Borde Manejados
+
+- [x] Carpeta dentro de sí misma → rechazado
+- [x] Soltar archivo sobre archivo → indicador antes/después, no drop
+- [x] Suelta fuera del sidebar → cancelar
+- [x] Conflicto de nombre → `_nombre`, `__nombre`, etc.
+- [x] Escape durante drag → cancelar
+- [x] Click derecho durante drag → cancelar
+- [x] Ctrl+↑↓ en límites → no hace nada
+- [x] Reordenar entre carpetas → no permitido (Ctrl+↑↓ solo misma carpeta)
+
+---
+
+## Eventos de Drag en renderTree
+
+```javascript
+itemContent.draggable = true;
+itemContent.addEventListener('dragstart', (e) => onDragStart(e, itemData));
+itemContent.addEventListener('dragend', onDragEnd);
+itemContent.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'none';
+  onDragOver(e, itemData);
+});
+itemContent.addEventListener('dragenter', (e) => onDragEnter(e, itemData));
+itemContent.addEventListener('dragleave', (e) => onDragLeave(e, itemData));
+itemContent.addEventListener('drop', (e) => onDrop(e, itemData));
+```
+
+---
+
+## Eventos Globales del Sidebar
+
+```javascript
+// Cancelar drag con click derecho
+document.getElementById('sidebar').addEventListener('contextmenu', (e) => {
+  if (draggedItem) {
+    e.preventDefault();
+    onDragEnd(e);
+  }
+});
+
+// Prevenir drop fuera de elementos del tree
+document.getElementById('sidebar').addEventListener('drop', (e) => {
+  e.preventDefault();
+});
+
+// Eliminar indicador cuando sale del sidebar
+document.getElementById('sidebar').addEventListener('dragover', (e) => {
+  e.preventDefault();
+  if (!draggedItem) {
+    removeDropIndicator();
+  }
+});
+
+// Eliminar indicador cuando sale del tree
+document.getElementById('tree').addEventListener('dragleave', (e) => {
+  if (!document.getElementById('tree').contains(e.relatedTarget)) {
+    removeDropIndicator();
+  }
+});
+```
+
+---
+
+## Notas de Implementación
+
+1. **Identificación por nombre**: Los items se identifican por nombre en lugar de IDs para evitar problemas de estado en re-renders.
+
+2. **Dos sistemas de objetos**:
+   - `allItems` (array de objetos renderizados con `.element` DOM)
+   - `treeData` (estructura jerárquica real)
+   - Se usa `findItemInTree` y `findItemAndParentInTree` para buscar en `treeData`
+
+3. **Cierre de carpeta arrastrada**: Al iniciar drag sobre una carpeta abierta, se cierra automáticamente.
+
+4. **Indicador de drop**: El indicador se posiciona con CSS `position: absolute` dentro del sidebar que tiene `position: relative`.

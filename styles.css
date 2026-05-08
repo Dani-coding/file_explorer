@@ -23,6 +23,7 @@ body {
   overflow-y: auto;
   overflow-x: hidden;
   transition: background-color 0.15s ease;
+  position: relative;
 }
 
 .sidebar:focus {
@@ -140,4 +141,14 @@ body {
   font-family: inherit;
   outline: none;
   width: 120px;
+}
+
+.drop-indicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #007acc;
+  pointer-events: none;
+  z-index: 1000;
 }
