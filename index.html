@@ -4,23 +4,23 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Tree Explorer</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="main_styles.css">
+  <link rel="stylesheet" href="file_explorer_styles.css">
 </head>
 <body>
   <div class="container">
-    <div class="resizer" id="resizer"></div>
-    <aside class="sidebar" id="sidebar" tabindex="0">
+    <aside class="sidebar" id="sidebar">
       <div class="toolbar">
         <button id="btn-new-folder">Nueva Carpeta</button>
         <button id="btn-new-file">Nuevo Archivo</button>
         <button id="btn-delete">Eliminar</button>
       </div>
-      <div class="tree" id="tree"></div>
     </aside>
     <main class="main" id="main">
       <div class="content" id="content">Selecciona un elemento</div>
     </main>
   </div>
-  <script src="script.js"></script>
+  <script src="file_explorer.js"></script>
+  <script src="main.js"></script>
 </body>
 </html>

@@ -1,0 +1,99 @@
+.tree {
+  padding: 4px 0;
+}
+
+.tree-item {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  cursor: pointer;
+  user-select: none;
+  min-height: 22px;
+}
+
+.tree-item:hover {
+  background: #2a2d2e;
+}
+
+.tree-item.selected {
+  background: #37373d;
+}
+
+.item-content {
+  display: flex;
+  align-items: center;
+  padding: 3px 8px;
+  white-space: nowrap;
+}
+
+.chevron {
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-right: 4px;
+}
+
+.chevron.empty {
+  visibility: hidden;
+}
+
+.chevron svg {
+  width: 12px;
+  height: 12px;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.children {
+  display: none;
+}
+
+.children.visible {
+  display: block;
+}
+
+.inline-input {
+  background: #1e1e1e;
+  color: #cccccc;
+  border: 1px solid #007acc;
+  padding: 2px 4px;
+  font-size: 12px;
+  font-family: inherit;
+  outline: none;
+  width: 120px;
+}
+
+.drop-indicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #007acc;
+  pointer-events: none;
+  z-index: 1000;
+}
+
+.resizer {
+  width: 3px;
+  background: #555555;
+  cursor: col-resize;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 100;
+  transition: background 0.15s ease;
+}
+
+.resizer:hover {
+  background: #888888;
+}
+
+.resizer.resizing {
+  background: #007acc;
+}
