@@ -609,3 +609,104 @@ document.getElementById('tree').addEventListener('dragleave', (e) => {
 3. **Cierre de carpeta arrastrada**: Al iniciar drag sobre una carpeta abierta, se cierra automáticamente.
 
 4. **Indicador de drop**: El indicador se posiciona con CSS `position: absolute` dentro del sidebar que tiene `position: relative`.
+
+---
+
+# Resize Lateral del Sidebar
+
+## Resumen
+
+Funcionalidad que permite redimensionar el ancho del sidebar arrastrando una línea divisoria.
+
+---
+
+## Comportamiento
+
+| Feature | Estado |
+|---------|--------|
+| Línea divisoria de 3px entre sidebar y main | ✅ |
+| Cursor col-resize en hover | ✅ |
+| Arrastrar para resize | ✅ |
+| Ancho mínimo 100px | ✅ |
+| Ancho máximo 800px | ✅ |
+| Ancho inicial 250px | ✅ |
+| Color cambia en hover y resize | ✅ |
+
+---
+
+## Lógica de Implementación
+
+### HTML
+
+```html
+<div class="container">
+  <div class="resizer" id="resizer"></div>
+  <aside class="sidebar" id="sidebar" tabindex="0">...</aside>
+  ...
+</div>
+```
+
+### CSS
+
+```css
+.container {
+  position: relative;
+}
+
+.resizer {
+  width: 3px;
+  background: #555555;
+  cursor: col-resize;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 100;
+  transition: background 0.15s ease;
+}
+
+.resizer:hover {
+  background: #888888;
+}
+
+.resizer.resizing {
+  background: #007acc;
+}
+```
+
+### JavaScript
+
+**Variables globales:**
+```javascript
+let isResizing = false;
+let startX = 0;
+let startWidth = 0;
+const MIN_WIDTH = 100;
+const MAX_WIDTH = 800;
+```
+
+**Funciones:**
+
+| Función | Descripción |
+|---------|-------------|
+| `positionResizer()` | Calcula y posiciona el resizer a la derecha del sidebar |
+| `initResize()` | Inicializa los eventos de mouse para el resize |
+
+**Eventos:**
+- `mousedown` en resizer → inicia el resize, guarda posición inicial y ancho
+- `mousemove` en window → calcula nuevo ancho, aplica límites, actualiza sidebar
+- `mouseup` en window → finaliza el resize
+
+**Durante el resize:**
+- Se deshabilita `userSelect` para evitar selección de texto
+- Se cambia el cursor a `col-resize`
+- El resizer cambia a color azul `#007acc`
+
+---
+
+## Consideraciones
+
+1. **Posición del resizer**: Se recalcula en cada `mousemove` y en `resize` de window
+
+2. **Límites**: El sidebar nunca será menor a 100px ni mayor a 800px
+
+3. **Eventos en window**: Se usan eventos en window para `mousemove` y `mouseup` para permitir que el resize continúe aunque el mouse salga del área del resizer

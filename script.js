@@ -28,6 +28,11 @@ let dropIndicator = null;
 let currentDropTarget = null;
 let currentDropPosition = null;
 let expandTimer = null;
+let isResizing = false;
+let startX = 0;
+let startWidth = 0;
+const MIN_WIDTH = 100;
+const MAX_WIDTH = 800;
 
 function createId(name) {
   return 'item-' + name;
@@ -872,6 +877,54 @@ document.getElementById('btn-delete').addEventListener('click', () => {
 const treeContainer = document.getElementById('tree');
 renderTree(treeData, treeContainer, 0, null);
 updateVisibleItems();
+
+function positionResizer() {
+  const sidebar = document.getElementById('sidebar');
+  const resizer = document.getElementById('resizer');
+  resizer.style.left = sidebar.offsetLeft + sidebar.offsetWidth + 'px';
+}
+
+function initResize() {
+  const sidebar = document.getElementById('sidebar');
+  const resizer = document.getElementById('resizer');
+
+  positionResizer();
+
+  window.addEventListener('resize', positionResizer);
+
+  resizer.addEventListener('mousedown', (e) => {
+    isResizing = true;
+    startX = e.clientX;
+    startWidth = sidebar.offsetWidth;
+    resizer.classList.add('resizing');
+    document.body.style.userSelect = 'none';
+    document.body.style.cursor = 'col-resize';
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!isResizing) return;
+
+    const diff = e.clientX - startX;
+    let newWidth = startWidth + diff;
+
+    if (newWidth < MIN_WIDTH) newWidth = MIN_WIDTH;
+    if (newWidth > MAX_WIDTH) newWidth = MAX_WIDTH;
+
+    sidebar.style.width = newWidth + 'px';
+    positionResizer();
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (isResizing) {
+      isResizing = false;
+      resizer.classList.remove('resizing');
+      document.body.style.userSelect = '';
+      document.body.style.cursor = '';
+    }
+  });
+}
+
+initResize();
 
 if (allItems.length > 0) {
   selectItem(allItems[0]);

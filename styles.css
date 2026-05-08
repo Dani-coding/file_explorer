@@ -15,6 +15,7 @@ body {
 .container {
   display: flex;
   height: 100vh;
+  position: relative;
 }
 
 .sidebar {
@@ -151,4 +152,23 @@ body {
   background: #007acc;
   pointer-events: none;
   z-index: 1000;
+}
+
+.resizer {
+  width: 3px;
+  background: #555555;
+  cursor: col-resize;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 100;
+  transition: background 0.15s ease;
+}
+
+.resizer:hover {
+  background: #888888;
+}
+
+.resizer.resizing {
+  background: #007acc;
 }
