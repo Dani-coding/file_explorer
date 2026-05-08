@@ -189,8 +189,8 @@ class FileExplorer {
 
     const wrapper = document.createElement('div');
     wrapper.className = 'tree-item';
-    const depth = parentData === this._data ? 0 : parentData.depth;
-    wrapper.style.paddingLeft = ((depth + 1) * 16 + 8) + 'px';
+    const depth = parentData === this._data ? 1 : (parentData.depth + 2);
+    wrapper.style.paddingLeft = (depth * 16 + 8) + 'px';
     wrapper.appendChild(input);
 
     targetContainer.appendChild(wrapper);
