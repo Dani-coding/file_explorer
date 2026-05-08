@@ -98,6 +98,13 @@
   background: #007acc;
 }
 
+/* File Explorer Container - Foco visual */
+.file-explorer:focus-within {
+  background-color: #282828;
+  outline: 1px solid #005a9e;
+  outline-offset: -1px;
+}
+
 /* Toolbar */
 .file-explorer .toolbar {
   display: flex;

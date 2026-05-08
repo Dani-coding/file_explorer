@@ -28,7 +28,10 @@ const explorer = new FileExplorer(sidebar, {
   withResize: true,
   withToolbar: true,
   initialSelection: 'styles.css',
-  rootName: 'proyecto'
+  rootName: 'proyecto',
+  onReady: () => {
+    document.getElementById('content').focus();
+  }
 });
 
 explorer.onSelect((item) => {

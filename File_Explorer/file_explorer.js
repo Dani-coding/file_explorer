@@ -10,6 +10,7 @@ class FileExplorer {
       withToolbar: false,
       initialSelection: null,
       rootName: 'root',
+      onReady: null,
       ...options
     };
 
@@ -46,6 +47,10 @@ class FileExplorer {
 
     if (this.options.data) {
       this.setData(this.options.data);
+    }
+
+    if (this.options.onReady) {
+      setTimeout(() => this.options.onReady(), 0);
     }
   }
 
@@ -416,6 +421,8 @@ class FileExplorer {
     }
 
     this._updateVisibleItems();
+
+    this.container.focus();
   }
 
   _renderTree(data, parentEl, depth = 0, parentData = null) {
