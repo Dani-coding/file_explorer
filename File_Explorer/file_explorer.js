@@ -21,6 +21,8 @@ class FileExplorer {
       rename: []
     };
 
+    this._cursorIndex = -1;
+
     this._init();
   }
 
@@ -106,7 +108,19 @@ class FileExplorer {
 
   _setupEvents() {
     this.container.addEventListener('keydown', (e) => this._handleKeydown(e));
-    
+
+    this._treeContainer.addEventListener('mouseleave', () => {
+      if (this._cursorIndex !== -1 && this._items[this._cursorIndex]) {
+        this._items[this._cursorIndex].element.classList.remove('keyboard-cursor');
+      }
+      if (this._selectedIndex !== -1 && this._items[this._selectedIndex]) {
+        this._cursorIndex = this._selectedIndex;
+        this._items[this._selectedIndex].element.classList.add('keyboard-cursor');
+      } else {
+        this._cursorIndex = -1;
+      }
+    });
+
     this.container.addEventListener('contextmenu', (e) => {
       if (this._draggedItem) {
         e.preventDefault();
@@ -422,6 +436,14 @@ class FileExplorer {
 
     this._updateVisibleItems();
 
+    if (this._cursorIndex === -1 && this._selectedIndex !== -1) {
+      this._cursorIndex = this._selectedIndex;
+      const selectedItem = this._items[this._selectedIndex];
+      if (selectedItem && selectedItem.element) {
+        selectedItem.element.classList.add('keyboard-cursor');
+      }
+    }
+
     this.container.focus();
   }
 
@@ -478,6 +500,7 @@ class FileExplorer {
       parentEl.appendChild(itemEl);
       itemData.element = itemEl;
 
+      itemContent.addEventListener('mouseenter', () => this._moveCursorToItem(itemData));
       itemContent.addEventListener('dragstart', (e) => this._onDragStart(e, itemData));
       itemContent.addEventListener('dragend', (e) => this._onDragEnd(e));
       itemContent.addEventListener('dragover', (e) => {
@@ -504,6 +527,7 @@ class FileExplorer {
         if (isFolder && e.target.closest('.chevron')) {
           this._toggleFolder(itemData);
         } else {
+          this._moveCursorToItem(itemData);
           this._selectItem(itemData);
         }
       });
@@ -537,7 +561,13 @@ class FileExplorer {
       itemData.element.classList.add('selected');
     }
     this._selectedIndex = this._items.indexOf(itemData);
-    
+
+    this._cursorIndex = this._selectedIndex;
+    this.container.querySelectorAll('.tree-item').forEach(el => el.classList.remove('keyboard-cursor'));
+    if (itemData.element) {
+      itemData.element.classList.add('keyboard-cursor');
+    }
+
     // Expandir padres para que el item sea visible
     let parent = itemData.parent;
     while (parent && parent !== this._data) {
@@ -552,6 +582,18 @@ class FileExplorer {
     }
     
     this._emit('select', itemData);
+  }
+
+  _moveCursorToItem(itemData) {
+    if (this._cursorIndex !== -1 && this._items[this._cursorIndex]) {
+      this._items[this._cursorIndex].element.classList.remove('keyboard-cursor');
+    }
+
+    const newIndex = this._items.indexOf(itemData);
+    if (newIndex !== -1) {
+      this._cursorIndex = newIndex;
+      itemData.element.classList.add('keyboard-cursor');
+    }
   }
 
   _updateVisibleItems() {
@@ -573,16 +615,28 @@ class FileExplorer {
     if (!this._visibleItems || this._visibleItems.length === 0) this._updateVisibleItems();
     const items = this._visibleItems;
 
-    const currentItem = this._items[this._selectedIndex];
-    if (!currentItem) return;
+    if (items.length === 0) return;
 
-    const currentPos = items.indexOf(currentItem);
-    if (currentPos === -1) return;
+    let currentPos = -1;
+    const currentItem = this._items[this._cursorIndex];
+    if (currentItem) {
+      currentPos = items.indexOf(currentItem);
+    }
+
+    if (currentPos === -1) {
+      currentPos = 0;
+    }
+
+    let newPos = currentPos;
 
     if (direction === 'up' && currentPos > 0) {
-      this._selectItem(items[currentPos - 1]);
+      newPos = currentPos - 1;
     } else if (direction === 'down' && currentPos < items.length - 1) {
-      this._selectItem(items[currentPos + 1]);
+      newPos = currentPos + 1;
+    }
+
+    if (newPos !== currentPos || currentPos === -1) {
+      this._moveCursorToItem(items[newPos]);
     }
   }
 
@@ -594,7 +648,10 @@ class FileExplorer {
 
     if (e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
-      this._handleReorder(e.key === 'ArrowUp' ? 'up' : 'down');
+      const targetIndex = this._cursorIndex !== -1 ? this._cursorIndex : this._selectedIndex;
+      if (targetIndex !== -1) {
+        this._handleReorder(e.key === 'ArrowUp' ? 'up' : 'down', targetIndex);
+      }
       return;
     }
 
@@ -611,30 +668,45 @@ class FileExplorer {
         break;
       case 'ArrowRight':
         e.preventDefault();
-        if (currentItem && currentItem.isFolder && currentItem.childrenElement) {
-          if (currentItem.element.classList.contains('collapsed')) {
-            this._toggleFolder(currentItem);
+        const cursorItemRight = this._cursorIndex !== -1
+          ? this._items[this._cursorIndex]
+          : (this._selectedIndex !== -1 ? this._items[this._selectedIndex] : null);
+        if (cursorItemRight && cursorItemRight.isFolder && cursorItemRight.childrenElement) {
+          if (cursorItemRight.element.classList.contains('collapsed')) {
+            this._toggleFolder(cursorItemRight);
           }
         }
         break;
       case 'ArrowLeft':
         e.preventDefault();
-        if (currentItem && currentItem.isFolder && currentItem.childrenElement) {
-          if (currentItem.element.classList.contains('expanded')) {
-            this._toggleFolder(currentItem);
+        const cursorItemLeft = this._cursorIndex !== -1
+          ? this._items[this._cursorIndex]
+          : (this._selectedIndex !== -1 ? this._items[this._selectedIndex] : null);
+        if (cursorItemLeft && cursorItemLeft.isFolder && cursorItemLeft.childrenElement) {
+          if (cursorItemLeft.element.classList.contains('expanded')) {
+            this._toggleFolder(cursorItemLeft);
           }
         }
         break;
       case 'Enter':
         e.preventDefault();
-        if (currentItem) {
-          this._selectItem(currentItem);
+        const itemToSelect = this._cursorIndex !== -1
+          ? this._items[this._cursorIndex]
+          : (this._selectedIndex !== -1 ? this._items[this._selectedIndex] : null);
+        if (itemToSelect) {
+          this._selectItem(itemToSelect);
+          if (itemToSelect.isFolder && itemToSelect.element.classList.contains('collapsed')) {
+            this._toggleFolder(itemToSelect);
+          }
         }
         break;
       case 'F2':
         e.preventDefault();
-        if (currentItem && document.activeElement === this.container) {
-          this._startEditing(currentItem);
+        const itemToEdit = this._cursorIndex !== -1
+          ? this._items[this._cursorIndex]
+          : (this._selectedIndex !== -1 ? this._items[this._selectedIndex] : null);
+        if (itemToEdit && document.activeElement === this.container) {
+          this._startEditing(itemToEdit);
         }
         break;
     }
@@ -782,33 +854,36 @@ class FileExplorer {
     return true;
   }
 
-  _handleReorder(direction) {
-    if (this._selectedIndex === -1) return;
-    
-    const currentItem = this._items[this._selectedIndex];
+  _handleReorder(direction, targetIndex) {
+    if (targetIndex === undefined || targetIndex === -1) {
+      if (this._selectedIndex === -1) return;
+      targetIndex = this._selectedIndex;
+    }
+
+    const currentItem = this._items[targetIndex];
     if (!currentItem) return;
-    
+
     let parentItemData = currentItem.parent;
     while (parentItemData && !parentItemData.isFolder) {
       parentItemData = parentItemData.parent;
     }
-    
+
     const parentData = parentItemData ? this._findItemInTree(this._data, parentItemData.name) : this._data;
     if (!parentData || !parentData.children) return;
-    
+
     const siblings = parentData.children;
     const currentIdx = siblings.findIndex(s => s.name === currentItem.name);
-    
+
     if (currentIdx === -1) return;
-    
+
     const newIdx = direction === 'up' ? currentIdx - 1 : currentIdx + 1;
     if (newIdx < 0 || newIdx >= siblings.length) return;
-    
+
     const [item] = siblings.splice(currentIdx, 1);
     siblings.splice(newIdx, 0, item);
-    
+
     this._refreshTree(true);
-    
+
     const reorderedItem = this._items.find(item => item.name === currentItem.name);
     if (reorderedItem) {
       this._selectItem(reorderedItem);

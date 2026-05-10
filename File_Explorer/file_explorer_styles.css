@@ -15,6 +15,10 @@
   background: #2a2d2e;
 }
 
+.tree-item.keyboard-cursor:not(.selected) {
+  background: #2a2d2e;
+}
+
 .tree-item.selected {
   background: #37373d;
 }
