@@ -47,9 +47,10 @@ explorer.onSelect(item => {
 {
   name: "nombre-carpeta",
   type: "folder",
+  id: "id-opcional-123",      // opcional: identificador del cliente
   children: [
     { name: "archivo.js", type: "file" },
-    { name: "sub-carpeta", type: "folder", children: [...] }
+    { name: "sub-carpeta", type: "folder", id: "otro-id", children: [...] }
   ]
 }
 ```
@@ -58,6 +59,7 @@ explorer.onSelect(item => {
 |-------|------|-------------|
 | `name` | `string` | Nombre visible del archivo/carpeta |
 | `type` | `"file"` / `"folder"` | Tipo de elemento |
+| `id` | `string` | **Opcional**. Identificador personalizado para integración con APIs externas |
 | `children` | `array` | Solo para folders, array de elementos hijos |
 
 ---
@@ -80,12 +82,46 @@ const items = explorer.items;
 ### Selección
 
 ```javascript
-// Obtener item seleccionado
+// Obtener item seleccionado (devuelve copia inmutable)
 const selected = explorer.getSelected();
-// → { id, name, isFolder, depth, parent, element, childrenElement }
+// → { name, id, isFolder, children, depth, parent }
 
 // Seleccionar por nombre
 explorer.setSelected('archivo.js');
+```
+
+**Nota:** Todos los getters devuelven copias inmutables para evitar modificaciones accidentales del estado interno.
+
+### IDs Personalizados
+
+```javascript
+// Buscar item por ID personalizado
+const item = explorer.getItemById("mi-id-123");
+// → { name, id, isFolder, children, depth, parent } o null
+
+// Obtener ID de un item por nombre
+const id = explorer.getItemId("mi-archivo.js");
+// → "mi-id-123" o null
+
+// Buscar por ID o nombre (busca primero por ID, luego por nombre)
+const found = explorer.findItem("mi-id-123");  // o por nombre
+// → copia del item o null
+```
+
+### Actualización de Items
+
+```javascript
+// Actualizar nombre (busca por ID o nombre)
+explorer.updateItemName("mi-id-123", "nuevo-nombre");
+explorer.updateItemName("nombre-antiguo", "nuevo-nombre");
+// → true/false según validación
+
+// Actualizar ID (busca por ID o nombre)
+explorer.updateItemId("mi-id-123", "nuevo-id");
+
+// Actualizar nombre y/o ID simultáneamente
+explorer.updateItem("mi-id-123", { name: "nuevo-nombre", id: "otro-id" });
+// → true/false según validación
 ```
 
 ### Operaciones CRUD
@@ -151,14 +187,16 @@ explorer.onRename(oldItem, newItem => {
 
 | Atajo | Acción |
 |-------|--------|
-| `↑` / `↓` | Navegar entre items visibles |
-| `→` | Expandir carpeta seleccionada |
-| `←` | Colapsar carpeta seleccionada |
-| `Enter` | Seleccionar item actual |
-| `F2` | Renombrar item seleccionado |
-| `Ctrl + ↑` | Mover item hacia arriba (reordenar) |
-| `Ctrl + ↓` | Mover item hacia abajo (reordenar) |
+| `↑` / `↓` | Mover cursor entre items visibles (sin seleccionar) |
+| `→` | Expandir carpeta del cursor |
+| `←` | Colapsar carpeta del cursor |
+| `Enter` | Seleccionar item del cursor (también expande carpetas) |
+| `F2` | Renombrar item del cursor |
+| `Ctrl + ↑` | Mover item del cursor hacia arriba (reordenar) |
+| `Ctrl + ↓` | Mover item del cursor hacia abajo (reordenar) |
 | `Escape` | Cancelar drag activo |
+
+**Nota:** El comportamiento del teclado es diferente al del ratón. Las teclas de cursor mueven el "cursor" (resaltado visual) sin confirmar la selección. Solo Enter confirma la selección. Esto permite navegar sin afectar la lógica de la aplicación hasta que el usuario confirme.
 
 ---
 

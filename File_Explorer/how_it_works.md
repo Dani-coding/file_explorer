@@ -80,14 +80,31 @@ _eventos → callbacks de usuario
 
 ## 3. Sistema de Identificación
 
-### Por Nombre, No por ID
+### Por Nombre + ID Opcional del Cliente
 
-Los items se identifican por `name` (no IDs aleatorios). Esto evita problemas de estado en re-renders.
+Los items se identifican principalmente por `name`. Opcionalmente, el cliente puede proporcionar un `id` personalizado que se guarda en el itemData. Este ID es para uso externo (integración con APIs) y no afecta la navegación interna.
 
 ```javascript
-// Creación de ID (solo para atributos HTML)
-_createId(name) {
-  return 'item-' + name;  // 'item-index.js'
+// Estructura de treeData con ID opcional
+{
+  name: "src",
+  type: "folder",
+  id: "folder-api-123"  // ID personalizado del cliente (opcional)
+}
+```
+
+### Búsqueda por ID o Nombre
+
+El método `findItem(identifier)` busca primero por ID y luego por nombre:
+
+```javascript
+findItem(identifier) {
+  // 1. Buscar por ID
+  let item = this._items.find(i => i.id === identifier);
+  if (item) return item;
+
+  // 2. Buscar por nombre
+  return this._findItemDataByName(identifier);
 }
 ```
 
@@ -96,6 +113,7 @@ _createId(name) {
 - Nombres únicos por carpeta (validación en `_validateName`)
 - `_refreshTree` puede mantener selección por nombre
 - Búsqueda O(n) en `_items[]` por nombre
+- El cliente es responsable de garantizar IDs únicos si los usa
 
 ---
 
@@ -117,8 +135,8 @@ Cada item en `_items[]` tiene:
 
 ```javascript
 {
-  id: 'item-nombre',        // Para atributos HTML
   name: 'nombre',           // Identificador único por carpeta
+  id: 'id-del-cliente',     // ID opcional del cliente (puede ser null)
   isFolder: true/false,
   children: [...] | null,  // Referencia a hijos (solo folders)
   depth: 0,                 // Nivel de anidamiento
@@ -130,7 +148,38 @@ Cada item en `_items[]` tiene:
 
 ---
 
-## 5. Navegación y Visibilidad
+## 5. Cursor vs Selección
+
+El explorador mantiene dos estados visuales independientes:
+
+### `_selectedIndex` (Selección)
+
+- Representa el item "confirmado" por el usuario
+- Se activa con Enter o click
+- Afecta la lógica de la aplicación (eventos `onSelect`)
+- CSS: `.selected` (background más oscuro)
+
+### `_cursorIndex` (Cursor)
+
+- Representa la posición actual del foco visual
+- Se mueve con teclado (flechas) o mouse (hover)
+- NO dispara eventos `onSelect`
+- CSS: `.keyboard-cursor` (mismo color que hover)
+
+### Sincronización
+
+- Cuando el usuario hace click: cursor → selección
+- Cuando el usuario presiona Enter: cursor → selección
+- Cuando el mouse sale del tree: cursor → selección actual
+- El CSS aplica: `.keyboard-cursor:not(.selected)` para que selection tenga prioridad
+
+### Inicialización
+
+Al cargar, si no hay cursor posicionado, se inicializa en la posición de selección actual.
+
+---
+
+## 6. Navegación y Visibilidad
 
 ### `_updateVisibleItems()`
 
@@ -151,7 +200,7 @@ _item.element → recorrer .parentElement
 
 ---
 
-## 6. Drag & Drop
+## 7. Drag & Drop
 
 ### Indicador de Posición
 
@@ -179,7 +228,7 @@ timer completa → toggleFolder() → se expande
 
 ---
 
-## 7. Redimensionar Sidebar
+## 8. Redimensionar Sidebar
 
 ### Límites
 
@@ -200,7 +249,7 @@ mouseup (window) → _isResizing = false
 
 ---
 
-## 8. Event System
+## 9. Event System
 
 ```javascript
 _listeners = {
@@ -221,7 +270,7 @@ _emit(eventName, ...args) {
 
 ---
 
-## 9. Refresh y Estado
+## 10. Refresh y Estado
 
 ### `_refreshTree(keepExpanded, initialSelection)`
 
@@ -235,7 +284,7 @@ _emit(eventName, ...args) {
 
 ---
 
-## 10. Opciones de Inicialización
+## 11. Opciones de Inicialización
 
 ### Callback `onReady`
 
@@ -266,7 +315,7 @@ if (this.options.onReady) {
 
 ---
 
-## 11. Estructura del DOM Generado
+## 12. Estructura del DOM Generado
 
 ```html
 <div class="file-explorer" tabindex="0">
@@ -300,7 +349,7 @@ if (this.options.onReady) {
 
 ---
 
-## 12. Decisiones de Implementación
+## 13. Decisiones de Implementación
 
 | Decisión | Razón |
 |----------|-------|
@@ -308,4 +357,35 @@ if (this.options.onReady) {
 | `_items[]` plano paralelo | Facilita navegación y búsqueda por índice |
 | Referencias bidireccionales (parent → child) | Necesario para operaciones de move/delete |
 | Timer 300ms para auto-expand | Evita expansión accidental en hover rápido |
+| Getters inmutables | Protege el estado interno de modificaciones accidentales |
+
+---
+
+## 14. Inmutabilidad de Getters
+
+### Por qué getters devuelven copias
+
+Los métodos públicos que retornan items (`getSelected()`, `getItemById()`, `findItem()`) devuelven copias superficiales de los objetos internos, no referencias directas.
+
+```javascript
+//getSelected() devuelve una copia, no referencia
+getSelected() {
+  const item = this._items[this._selectedIndex];
+  return {
+    name: item.name,
+    id: item.id,
+    isFolder: item.isFolder,
+    children: item.children,
+    depth: item.depth,
+    parent: item.parent
+    // NO incluye: element, childrenElement
+  };
+}
+```
+
+### Implicaciones
+
+- El cliente no puede modificar accidentalmente el estado interno
+- Los cambios deben hacerse a través de métodos específicos (`updateItem`, `updateItemName`, etc.)
+- Se pierde acceso a `element` y `childrenElement` en las copias (no son necesarios para la mayoría de integraciones)
 | Indicador absoluto en container relativo | Posicionamiento preciso en árbol anidado |
