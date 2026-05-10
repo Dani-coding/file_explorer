@@ -146,10 +146,6 @@ class FileExplorer {
     });
   }
 
-  _createId(name) {
-    return 'item-' + name;
-  }
-
   _findItemDataByName(name) {
     return this._items.find(item => item.name === name);
   }
@@ -452,11 +448,10 @@ class FileExplorer {
 
     data.children.forEach((item) => {
       const isFolder = item.type === 'folder';
-      const id = this._createId(item.name);
 
       const itemData = {
-        id,
         name: item.name,
+        id: item.id || null,
         isFolder,
         children: item.children || null,
         depth,
@@ -1097,7 +1092,15 @@ class FileExplorer {
 
   getSelected() {
     if (this._selectedIndex === -1) return null;
-    return this._items[this._selectedIndex];
+    const item = this._items[this._selectedIndex];
+    return {
+      name: item.name,
+      id: item.id,
+      isFolder: item.isFolder,
+      children: item.children,
+      depth: item.depth,
+      parent: item.parent
+    };
   }
 
   setSelected(name) {
@@ -1106,6 +1109,96 @@ class FileExplorer {
       this._selectItem(item);
     }
     return this;
+  }
+
+  getItemById(id) {
+    const item = this._items.find(item => item.id === id);
+    if (!item) return null;
+    return {
+      name: item.name,
+      id: item.id,
+      isFolder: item.isFolder,
+      children: item.children,
+      depth: item.depth,
+      parent: item.parent
+    };
+  }
+
+  getItemId(name) {
+    const item = this._findItemDataByName(name);
+    return item ? item.id : null;
+  }
+
+  findItem(identifier) {
+    let item = this._items.find(i => i.id === identifier);
+    if (!item) {
+      item = this._findItemDataByName(identifier);
+    }
+    if (!item) return null;
+    return {
+      name: item.name,
+      id: item.id,
+      isFolder: item.isFolder,
+      children: item.children,
+      depth: item.depth,
+      parent: item.parent
+    };
+  }
+
+  updateItemName(identifier, newName) {
+    const item = this.findItem(identifier);
+    if (!item) return false;
+
+    const parent = item.parent === null ? this._data : item.parent;
+    if (!this._validateName(newName, parent, item.name)) {
+      return false;
+    }
+
+    const treeItem = this._findItemInTree(this._data, item.name);
+    if (treeItem) {
+      treeItem.name = newName;
+      this._refreshTree(true);
+      return true;
+    }
+    return false;
+  }
+
+  updateItemId(identifier, newId) {
+    const item = this.findItem(identifier);
+    if (!item) return false;
+
+    const treeItem = this._findItemInTree(this._data, item.name);
+    if (treeItem) {
+      treeItem.id = newId;
+      this._refreshTree(true);
+      return true;
+    }
+    return false;
+  }
+
+  updateItem(identifier, updates) {
+    const item = this.findItem(identifier);
+    if (!item) return false;
+
+    const parent = item.parent === null ? this._data : item.parent;
+    const newName = updates.name || item.name;
+
+    if (updates.name && !this._validateName(newName, parent, item.name)) {
+      return false;
+    }
+
+    const treeItem = this._findItemInTree(this._data, item.name);
+    if (!treeItem) return false;
+
+    if (updates.name) {
+      treeItem.name = updates.name;
+    }
+    if (updates.id !== undefined) {
+      treeItem.id = updates.id;
+    }
+
+    this._refreshTree(true);
+    return true;
   }
 
   createItem(type, name, parentName) {

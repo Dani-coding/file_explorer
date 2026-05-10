@@ -55,3 +55,4 @@ const initial = explorer.getSelected();
 if (initial) {
   content.textContent = initial.name;
 }
+
